@@ -35,6 +35,71 @@ enum class BookingStatus(val label: String, val stepIndex: Int) {
   COMPLETED("Completed", 4)
 }
 
+data class CustomerDetails(
+  val name: String = "",
+  val phone: String = "",
+  val email: String = "",
+  val specialInstructions: String = ""
+)
+
+data class ServiceAddress(
+  val flatPlotBuilding: String = "",
+  val streetArea: String = "",
+  val landmark: String = "",
+  val city: String = "Mumbai",
+  val pinCode: String = "",
+  val addressType: String = "Home"
+) {
+  fun toFormattedString(): String {
+    val parts = listOfNotNull(
+      flatPlotBuilding.trim().takeIf { it.isNotBlank() },
+      streetArea.trim().takeIf { it.isNotBlank() },
+      landmark.trim().takeIf { it.isNotBlank() }?.let { "Near $it" },
+      city.trim().takeIf { it.isNotBlank() },
+      pinCode.trim().takeIf { it.isNotBlank() }
+    )
+    return if (parts.isNotEmpty()) parts.joinToString(", ") else "Address not specified"
+  }
+}
+
+data class BookingDateTime(
+  val dateLabel: String = "",
+  val timeSlot: String = ""
+) {
+  fun toFormattedString(): String = if (dateLabel.isNotBlank() && timeSlot.isNotBlank()) "$dateLabel • $timeSlot" else ""
+}
+
+data class BookingPriceSummary(
+  val basePrice: Int = 0,
+  val kitSanitizationFee: Int = 0,
+  val gstAmount: Int = 0,
+  val totalAmount: Int = 0
+) {
+  val basePriceFormatted: String get() = "₹$basePrice"
+  val sanitizationFeeFormatted: String get() = if (kitSanitizationFee == 0) "FREE (SNEVE Assurance)" else "₹$kitSanitizationFee"
+  val gstFormatted: String get() = "₹$gstAmount"
+  val totalFormatted: String get() = "₹$totalAmount"
+}
+
+data class BookingRequest(
+  val serviceId: String,
+  val serviceTitle: String,
+  val categoryName: String,
+  val customerDetails: CustomerDetails,
+  val address: ServiceAddress,
+  val dateTime: BookingDateTime,
+  val priceSummary: BookingPriceSummary
+)
+
+data class DateSlotOption(
+  val id: String,
+  val dayName: String,
+  val dayNumber: String,
+  val monthName: String,
+  val fullDate: String,
+  val badge: String? = null
+)
+
 data class ActiveBooking(
   val id: String,
   val bookingCode: String,
@@ -47,7 +112,10 @@ data class ActiveBooking(
   val scheduledTime: String,
   val address: String,
   val totalPrice: String,
-  val etaMinutes: Int
+  val etaMinutes: Int,
+  val customerName: String = "",
+  val customerPhone: String = "",
+  val specialNotes: String = ""
 )
 
 data class UserProfile(

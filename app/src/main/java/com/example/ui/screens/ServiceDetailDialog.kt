@@ -249,7 +249,7 @@ fun ServiceDetailDialog(
 
         // Booking Action
         SnevePrimaryButton(
-          text = "Confirm Booking • ${service.price}",
+          text = "Proceed to Booking • ${service.price}",
           onClick = { onConfirmBooking(service) }
         )
       }

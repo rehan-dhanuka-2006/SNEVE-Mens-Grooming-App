@@ -57,6 +57,7 @@ import com.example.model.ServiceItem
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CategoriesScreen
 import com.example.ui.screens.CategoryDetailDialog
+import com.example.ui.screens.CustomerBookingFlowScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.OtpScreen
 import com.example.ui.screens.ServiceDetailDialog
@@ -155,6 +156,8 @@ fun MainAppShell(
   var currentDestination by remember { mutableStateOf(AppDestination.HOME) }
   var selectedCategoryForDetail by remember { mutableStateOf<ServiceCategory?>(null) }
   var selectedServiceForDetail by remember { mutableStateOf<ServiceItem?>(null) }
+  var isBookingFlowActive by remember { mutableStateOf(false) }
+  var activeBookingFlowService by remember { mutableStateOf<ServiceItem?>(null) }
 
   val snackbarHostState = remember { SnackbarHostState() }
   val coroutineScope = rememberCoroutineScope()
@@ -162,10 +165,12 @@ fun MainAppShell(
   Scaffold(
     snackbarHost = { SnackbarHost(snackbarHostState) },
     bottomBar = {
-      SneveBottomNavigationBar(
-        currentDestination = currentDestination,
-        onSelectDestination = { currentDestination = it }
-      )
+      if (!isBookingFlowActive) {
+        SneveBottomNavigationBar(
+          currentDestination = currentDestination,
+          onSelectDestination = { currentDestination = it }
+        )
+      }
     },
     containerColor = SneveBackground
   ) { innerPadding ->
@@ -186,7 +191,11 @@ fun MainAppShell(
         }
         AppDestination.CATEGORIES -> {
           CategoriesScreen(
-            onSelectCategory = { cat -> selectedCategoryForDetail = cat }
+            onSelectCategory = { cat -> selectedCategoryForDetail = cat },
+            onSelectService = { srv ->
+              activeBookingFlowService = srv
+              isBookingFlowActive = true
+            }
           )
         }
       }
@@ -204,17 +213,34 @@ fun MainAppShell(
       )
     }
 
-    // Service Detail & Booking Modal
+    // Service Detail Modal -> Starts customer booking flow
     selectedServiceForDetail?.let { srv ->
       ServiceDetailDialog(
         service = srv,
         onDismiss = { selectedServiceForDetail = null },
         onConfirmBooking = { bookedService ->
           selectedServiceForDetail = null
-          val newBooking = SneveRepository.bookNewService(bookedService)
+          activeBookingFlowService = bookedService
+          isBookingFlowActive = true
+        }
+      )
+    }
+
+    // Complete Customer Booking Flow (Modal Full Screen View)
+    if (isBookingFlowActive) {
+      CustomerBookingFlowScreen(
+        initialService = activeBookingFlowService,
+        onExitBookingFlow = {
+          isBookingFlowActive = false
+          activeBookingFlowService = null
+        },
+        onBookingCompleted = { booking ->
+          isBookingFlowActive = false
+          activeBookingFlowService = null
+          currentDestination = AppDestination.HOME
           coroutineScope.launch {
             snackbarHostState.showSnackbar(
-              message = "Booking confirmed! Code: ${newBooking.bookingCode} • SNEVE Master Barber assigned for ${bookedService.title}."
+              message = "Booking confirmed! Ref: ${booking.bookingCode} • Master Barber assigned."
             )
           }
         }

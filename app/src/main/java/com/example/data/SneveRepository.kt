@@ -1,16 +1,29 @@
 package com.example.data
 
 import com.example.model.ActiveBooking
+import com.example.model.BookingDateTime
+import com.example.model.BookingPriceSummary
+import com.example.model.BookingRequest
 import com.example.model.BookingStatus
+import com.example.model.CustomerDetails
+import com.example.model.DateSlotOption
+import com.example.model.ServiceAddress
 import com.example.model.ServiceCategory
 import com.example.model.ServiceItem
 import com.example.model.UserProfile
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 
-object SneveRepository {
+interface SneveBookingDataSource {
+  suspend fun getAvailableDateSlots(): List<DateSlotOption>
+  suspend fun getAvailableTimeSlots(dateId: String): List<String>
+  suspend fun submitBooking(request: BookingRequest): Result<ActiveBooking>
+}
+
+object SneveRepository : SneveBookingDataSource {
 
   val categories: List<ServiceCategory> = listOf(
     ServiceCategory(
@@ -209,6 +222,94 @@ object SneveRepository {
     )
   )
   val bookings: StateFlow<List<ActiveBooking>> = _bookings.asStateFlow()
+
+  override suspend fun getAvailableDateSlots(): List<DateSlotOption> {
+    // Simulates fast backend query
+    delay(100)
+    return listOf(
+      DateSlotOption("d_today", "Today", "21", "Sep", "Today (Mon, 21 Sep)"),
+      DateSlotOption("d_tomorrow", "Tomorrow", "22", "Sep", "Tomorrow (Tue, 22 Sep)"),
+      DateSlotOption("d_wed", "Wednesday", "23", "Sep", "Wednesday, 23 Sep"),
+      DateSlotOption("d_thu", "Thursday", "24", "Sep", "Thursday, 24 Sep"),
+      DateSlotOption("d_fri", "Friday", "25", "Sep", "Friday, 25 Sep"),
+      DateSlotOption("d_sat", "Saturday", "26", "Sep", "Saturday, 26 Sep"),
+      DateSlotOption("d_sun", "Sunday", "27", "Sep", "Sunday, 27 Sep")
+    )
+  }
+
+  override suspend fun getAvailableTimeSlots(dateId: String): List<String> {
+    delay(80)
+    return listOf(
+      "09:00 AM - 10:00 AM",
+      "10:30 AM - 11:30 AM",
+      "01:00 PM - 02:00 PM",
+      "02:30 PM - 03:30 PM",
+      "04:00 PM - 05:00 PM",
+      "05:30 PM - 06:30 PM",
+      "07:00 PM - 08:00 PM",
+      "08:30 PM - 09:30 PM"
+    )
+  }
+
+  fun calculatePriceSummary(servicePriceStr: String): BookingPriceSummary {
+    val digits = servicePriceStr.filter { it.isDigit() }
+    val base = digits.toIntOrNull() ?: 699
+    // GST standard: 18% included or added. We show a clear transparent breakdown
+    val gst = (base * 0.18).toInt()
+    return BookingPriceSummary(
+      basePrice = base,
+      kitSanitizationFee = 0,
+      gstAmount = gst,
+      totalAmount = base
+    )
+  }
+
+  override suspend fun submitBooking(request: BookingRequest): Result<ActiveBooking> {
+    // Simulated network latency for realistic UX and prepared for Retrofit/Ktor call
+    delay(400)
+
+    val randomCode = "SNV-" + (1000..9999).random() + "-IND"
+    val assignedBarbers = listOf(
+      Triple("Vikram Malhotra", "Senior Master Barber", 4.98),
+      Triple("David Sterling", "Executive Grooming Specialist", 4.99),
+      Triple("Marcus Thorne", "Master Barber & Stylist", 4.97),
+      Triple("Rohan Sengupta", "Artisan Straight Razor Specialist", 4.98)
+    )
+    val chosenBarber = assignedBarbers.random()
+
+    val formattedAddress = request.address.toFormattedString()
+    val scheduledTimeFormatted = "${request.dateTime.dateLabel} at ${request.dateTime.timeSlot}"
+
+    val newBooking = ActiveBooking(
+      id = "bk_" + UUID.randomUUID().toString().take(8),
+      bookingCode = randomCode,
+      serviceTitle = request.serviceTitle,
+      categoryTitle = request.categoryName,
+      providerName = chosenBarber.first,
+      providerRating = chosenBarber.third,
+      providerTier = chosenBarber.second,
+      status = BookingStatus.CONFIRMED,
+      scheduledTime = scheduledTimeFormatted,
+      address = formattedAddress,
+      totalPrice = request.priceSummary.totalFormatted,
+      etaMinutes = 30,
+      customerName = request.customerDetails.name,
+      customerPhone = request.customerDetails.phone,
+      specialNotes = request.customerDetails.specialInstructions
+    )
+
+    // Prepend new booking to active state
+    _bookings.value = listOf(newBooking) + _bookings.value
+
+    // Sync profile address & contact info seamlessly
+    _currentUser.value = _currentUser.value.copy(
+      name = request.customerDetails.name.ifBlank { _currentUser.value.name },
+      phone = request.customerDetails.phone.ifBlank { _currentUser.value.phone },
+      activeAddress = formattedAddress
+    )
+
+    return Result.success(newBooking)
+  }
 
   fun bookNewService(service: ServiceItem, customNotes: String = ""): ActiveBooking {
     val newBooking = ActiveBooking(

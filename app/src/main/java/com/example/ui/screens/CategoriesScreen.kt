@@ -50,6 +50,9 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.SneveRepository
 import com.example.model.ServiceCategory
+import com.example.model.ServiceItem
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Star
 import com.example.ui.components.SneveBadge
 import com.example.ui.components.SneveCard
 import com.example.ui.components.getCategoryDrawable
@@ -73,10 +76,12 @@ import com.example.ui.theme.SneveTextSecondary
 @Composable
 fun CategoriesScreen(
   onSelectCategory: (ServiceCategory) -> Unit,
+  onSelectService: (ServiceItem) -> Unit = {},
   modifier: Modifier = Modifier
 ) {
   var searchQuery by remember { mutableStateOf("") }
   var selectedFilter by remember { mutableStateOf("All Grooming") }
+  var viewTab by remember { mutableStateOf("Categories") } // "Categories" or "Services"
 
   val filters = listOf("All Grooming", "Haircuts", "Beard & Shave", "Combos", "Treatments", "Color")
 
@@ -99,6 +104,25 @@ fun CategoriesScreen(
     }
   }
 
+  val filteredServices = remember(searchQuery, selectedFilter) {
+    SneveRepository.services.filter { srv ->
+      val matchesSearch = searchQuery.isBlank() ||
+        srv.title.contains(searchQuery, ignoreCase = true) ||
+        srv.description.contains(searchQuery, ignoreCase = true) ||
+        srv.categoryName.contains(searchQuery, ignoreCase = true)
+
+      val matchesFilter = when (selectedFilter) {
+        "Haircuts" -> srv.categoryId == "cat_hair"
+        "Beard & Shave" -> srv.categoryId == "cat_beard"
+        "Combos" -> srv.categoryId in listOf("cat_packages", "cat_wedding")
+        "Treatments" -> srv.categoryId == "cat_treatment"
+        "Color" -> srv.categoryId == "cat_color"
+        else -> true
+      }
+      matchesSearch && matchesFilter
+    }
+  }
+
   Column(
     modifier = modifier
       .fillMaxSize()
@@ -109,20 +133,54 @@ fun CategoriesScreen(
       modifier = Modifier
         .fillMaxWidth()
         .background(SneveSurface)
-        .padding(horizontal = 20.dp, vertical = 16.dp)
+        .padding(horizontal = 20.dp, vertical = 14.dp)
     ) {
       Text(
-        text = "Service Categories",
+        text = "Browse Grooming",
         style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
         color = SneveTextPrimary
       )
       Text(
-        text = "6 Grooming Verticals • 160+ Certified SNEVE Master Barbers",
+        text = "Select a specialty or service to begin customer booking",
         style = MaterialTheme.typography.bodySmall,
         color = SneveTextSecondary
       )
 
-      Spacer(modifier = Modifier.height(14.dp))
+      Spacer(modifier = Modifier.height(10.dp))
+
+      // Tab Switch: Categories vs Services
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .clip(RoundedCornerShape(12.dp))
+          .background(SneveSurfaceElevated)
+          .border(1.dp, SneveBorderSubtle, RoundedCornerShape(12.dp))
+          .padding(4.dp)
+      ) {
+        listOf("Categories", "All Services").forEach { tab ->
+          val isTabSelected = viewTab == tab
+          Box(
+            modifier = Modifier
+              .weight(1f)
+              .clip(RoundedCornerShape(8.dp))
+              .background(if (isTabSelected) SneveRed else Color.Transparent)
+              .clickable { viewTab = tab }
+              .padding(vertical = 8.dp)
+              .testTag("tab_${tab.lowercase().replace(" ", "_")}"),
+            contentAlignment = Alignment.Center
+          ) {
+            Text(
+              text = tab,
+              style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = if (isTabSelected) FontWeight.Bold else FontWeight.Medium
+              ),
+              color = if (isTabSelected) Color.White else SneveTextSecondary
+            )
+          }
+        }
+      }
+
+      Spacer(modifier = Modifier.height(12.dp))
 
       // Search field
       OutlinedTextField(
@@ -153,7 +211,7 @@ fun CategoriesScreen(
 
     // Filter Chips
     LazyRow(
-      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
       horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
       items(filters) { filter ->
@@ -164,7 +222,7 @@ fun CategoriesScreen(
             .background(if (isSelected) SneveRed else SneveSurfaceCard)
             .border(1.dp, if (isSelected) SneveRed else SneveBorder, RoundedCornerShape(30.dp))
             .clickable { selectedFilter = filter }
-            .padding(horizontal = 14.dp, vertical = 7.dp)
+            .padding(horizontal = 14.dp, vertical = 6.dp)
         ) {
           Text(
             text = filter,
@@ -177,12 +235,101 @@ fun CategoriesScreen(
       }
     }
 
-    // Full Categories List
-    LazyColumn(
-      modifier = Modifier.fillMaxSize(),
-      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-      verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+    if (viewTab == "All Services") {
+      // Direct Services List
+      LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+      ) {
+        items(filteredServices) { srv ->
+          SneveCard(
+            modifier = Modifier
+              .fillMaxWidth()
+              .testTag("service_card_${srv.id}"),
+            onClick = { onSelectService(srv) }
+          ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                SneveBadge(text = srv.categoryName, color = SneveRed)
+                Text(
+                  text = srv.price,
+                  style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                  color = SneveRed
+                )
+              }
+
+              Spacer(modifier = Modifier.height(8.dp))
+
+              Text(
+                text = srv.title,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = SneveTextPrimary
+              )
+
+              Spacer(modifier = Modifier.height(4.dp))
+
+              Text(
+                text = srv.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = SneveTextSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+              )
+
+              Spacer(modifier = Modifier.height(10.dp))
+
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                  Icon(Icons.Default.Star, contentDescription = null, tint = SneveGold, modifier = Modifier.size(14.dp))
+                  Spacer(modifier = Modifier.width(4.dp))
+                  Text(
+                    text = "${srv.rating} (${srv.reviewCount})",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = SneveTextPrimary
+                  )
+                  Spacer(modifier = Modifier.width(10.dp))
+                  Icon(Icons.Default.AccessTime, contentDescription = null, tint = SneveTextMuted, modifier = Modifier.size(14.dp))
+                  Spacer(modifier = Modifier.width(4.dp))
+                  Text(
+                    text = srv.duration,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                    color = SneveTextMuted
+                  )
+                }
+
+                Box(
+                  modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(SneveRed)
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                ) {
+                  Text(
+                    text = "Book Service",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = Color.White
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
+    } else {
+      // Full Categories List
+      LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+      ) {
       items(filteredCategories) { category ->
         SneveCard(
           modifier = Modifier
@@ -364,4 +511,5 @@ fun CategoriesScreen(
       }
     }
   }
+}
 }
