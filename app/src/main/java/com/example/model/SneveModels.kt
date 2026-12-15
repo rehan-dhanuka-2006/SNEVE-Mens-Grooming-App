@@ -32,7 +32,8 @@ enum class BookingStatus(val label: String, val stepIndex: Int) {
   CONFIRMED("Pro Confirmed", 1),
   EN_ROUTE("Pro En Route", 2),
   IN_PROGRESS("Service In Progress", 3),
-  COMPLETED("Completed", 4)
+  COMPLETED("Completed", 4),
+  CANCELLED("Cancelled", -1)
 }
 
 data class CustomerDetails(
@@ -115,7 +116,27 @@ data class ActiveBooking(
   val etaMinutes: Int,
   val customerName: String = "",
   val customerPhone: String = "",
-  val specialNotes: String = ""
+  val specialNotes: String = "",
+  val providerPhone: String = "+91 98200 45678",
+  val duration: String = "45-60 min",
+  val paymentMethod: String = "UPI / Card • Paid",
+  val bookingDate: String = "Sep 2026",
+  val ratingGiven: Int? = null,
+  val userReview: String? = null,
+  val cancellationReason: String? = null
+) {
+  val isUpcoming: Boolean
+    get() = status != BookingStatus.COMPLETED && status != BookingStatus.CANCELLED
+
+  val isFinished: Boolean
+    get() = status == BookingStatus.COMPLETED || status == BookingStatus.CANCELLED
+}
+
+data class UserAddress(
+  val id: String,
+  val label: String,
+  val addressText: String,
+  val isDefault: Boolean = false
 )
 
 data class UserProfile(
@@ -124,10 +145,25 @@ data class UserProfile(
   val phone: String,
   val memberSince: String,
   val activeAddress: String,
-  val completedServices: Int
+  val completedServices: Int,
+  val tier: String = "SNEVE Black Member",
+  val walletCredits: String = "₹450",
+  val loyaltyPoints: Int = 1250,
+  val preferredHaircutStyle: String = "Low Skin Taper & Scissor Cut",
+  val preferredBeardStyle: String = "Sculpted Jawline & Hot Towel Shave",
+  val groomingNotes: String = "Sensitive neckline; prefer organic sandalwood balm",
+  val savedAddresses: List<UserAddress> = listOf(
+    UserAddress("addr_1", "Home", "Flat 802, Pali Hill, Bandra West, Mumbai", isDefault = true),
+    UserAddress("addr_2", "Office", "Level 14, One BKC, Bandra Kurla Complex, Mumbai", isDefault = false),
+    UserAddress("addr_3", "Club", "The Willingdon Sports Club, Tardeo, Mumbai", isDefault = false)
+  ),
+  val pushNotifications: Boolean = true,
+  val smsBookingUpdates: Boolean = true
 )
 
 enum class AppDestination(val route: String, val label: String) {
   HOME("home", "Home"),
-  CATEGORIES("categories", "Services")
+  CATEGORIES("categories", "Services"),
+  BOOKINGS("bookings", "Bookings"),
+  PROFILE("profile", "Profile")
 }

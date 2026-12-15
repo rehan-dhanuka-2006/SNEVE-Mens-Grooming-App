@@ -65,6 +65,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.SneveRepository
+import com.example.model.ActiveBooking
+import com.example.model.BookingStatus
 import com.example.model.ServiceCategory
 import com.example.model.ServiceItem
 import com.example.ui.components.SneveBadge
@@ -94,10 +96,15 @@ fun HomeScreen(
   onSelectCategory: (ServiceCategory) -> Unit,
   onSelectService: (ServiceItem) -> Unit,
   onViewAllCategories: () -> Unit,
+  onNavigateToBookings: () -> Unit = {},
+  onNavigateToProfile: () -> Unit = {},
+  onBookingSelected: (ActiveBooking) -> Unit = {},
   onSignOut: () -> Unit = {},
   modifier: Modifier = Modifier
 ) {
   val user by SneveRepository.currentUser.collectAsState()
+  val allBookings by SneveRepository.bookings.collectAsState()
+  val activeUpcomingBooking = remember(allBookings) { allBookings.firstOrNull { it.isUpcoming } }
 
   var searchQuery by remember { mutableStateOf("") }
   var selectedTag by remember { mutableStateOf("All") }
@@ -159,7 +166,12 @@ fun HomeScreen(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically
         ) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+              .clickable { onNavigateToProfile() }
+              .testTag("btn_home_profile_header")
+          ) {
             SneveEmblem(size = 40.dp)
             Spacer(modifier = Modifier.width(10.dp))
             Column {
@@ -268,6 +280,75 @@ fun HomeScreen(
     }
 
     Spacer(modifier = Modifier.height(14.dp))
+
+    // Active Upcoming Booking Banner (if any)
+    activeUpcomingBooking?.let { activeBooking ->
+      Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+        SneveCard(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onBookingSelected(activeBooking) }
+            .testTag("home_active_booking_card"),
+          backgroundColor = SneveSurfaceElevated,
+          borderColor = if (activeBooking.status == BookingStatus.EN_ROUTE) SneveRed else SneveBorderSubtle
+        ) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+              Box(
+                modifier = Modifier
+                  .size(38.dp)
+                  .clip(CircleShape)
+                  .background(SneveRed.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+              ) {
+                Icon(Icons.Default.AccessTime, contentDescription = null, tint = SneveRedLight, modifier = Modifier.size(20.dp))
+              }
+              Spacer(modifier = Modifier.width(10.dp))
+              Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                  Text(
+                    text = activeBooking.status.label.uppercase(),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp),
+                    color = SneveRedLight
+                  )
+                  if (activeBooking.status == BookingStatus.EN_ROUTE) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                      text = "• ETA ${activeBooking.etaMinutes}m",
+                      style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                      color = SneveGold
+                    )
+                  }
+                }
+                Text(
+                  text = "${activeBooking.serviceTitle} • ${activeBooking.providerName}",
+                  style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                  color = SneveTextPrimary,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis
+                )
+              }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text(
+                text = "Track",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = SneveRedLight
+              )
+              Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = SneveRedLight, modifier = Modifier.size(16.dp))
+            }
+          }
+        }
+      }
+      Spacer(modifier = Modifier.height(14.dp))
+    }
 
     // Search Bar
     Box(modifier = Modifier.padding(horizontal = 20.dp)) {

@@ -10,6 +10,7 @@ import com.example.model.DateSlotOption
 import com.example.model.ServiceAddress
 import com.example.model.ServiceCategory
 import com.example.model.ServiceItem
+import com.example.model.UserAddress
 import com.example.model.UserProfile
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -184,7 +185,20 @@ object SneveRepository : SneveBookingDataSource {
       phone = "+91 98201 45678",
       memberSince = "November 2024",
       activeAddress = "Flat 802, Pali Hill, Bandra West, Mumbai, Maharashtra",
-      completedServices = 18
+      completedServices = 18,
+      tier = "SNEVE Black Member",
+      walletCredits = "₹450",
+      loyaltyPoints = 1250,
+      preferredHaircutStyle = "Low Skin Taper & Scissor Cut",
+      preferredBeardStyle = "Sculpted Jawline & Hot Towel Shave",
+      groomingNotes = "Sensitive neckline; prefer organic eucalyptus & sandalwood balm",
+      savedAddresses = listOf(
+        UserAddress("addr_1", "Home", "Flat 802, Pali Hill, Bandra West, Mumbai", isDefault = true),
+        UserAddress("addr_2", "Office", "Level 14, One BKC, Bandra Kurla Complex, Mumbai", isDefault = false),
+        UserAddress("addr_3", "Club", "The Willingdon Sports Club, Tardeo, Mumbai", isDefault = false)
+      ),
+      pushNotifications = true,
+      smsBookingUpdates = true
     )
   )
   val currentUser: StateFlow<UserProfile> = _currentUser.asStateFlow()
@@ -203,7 +217,35 @@ object SneveRepository : SneveBookingDataSource {
         scheduledTime = "Today, 3:30 PM",
         address = "Flat 802, Pali Hill, Bandra West, Mumbai",
         totalPrice = "₹1,499",
-        etaMinutes = 12
+        etaMinutes = 12,
+        customerName = "Arjun Kapoor",
+        customerPhone = "+91 98201 45678",
+        specialNotes = "Ring bell twice, elevator code 4092",
+        providerPhone = "+91 98200 45678",
+        duration = "75 min",
+        paymentMethod = "UPI / Google Pay • Paid",
+        bookingDate = "22 Sep 2026"
+      ),
+      ActiveBooking(
+        id = "bk_102",
+        bookingCode = "SNV-7319-IND",
+        serviceTitle = "Royal Hot Towel Straight Razor Shave",
+        categoryTitle = "Beard & Hot Towel Shave",
+        providerName = "Vikram Malhotra",
+        providerRating = 4.98,
+        providerTier = "Senior Master Barber",
+        status = BookingStatus.CONFIRMED,
+        scheduledTime = "Tomorrow, 10:30 AM",
+        address = "Level 14, One BKC, Bandra Kurla Complex, Mumbai",
+        totalPrice = "₹499",
+        etaMinutes = 120,
+        customerName = "Arjun Kapoor",
+        customerPhone = "+91 98201 45678",
+        specialNotes = "Guest lobby check-in for SNEVE specialist",
+        providerPhone = "+91 98112 33445",
+        duration = "45 min",
+        paymentMethod = "Credit Card • Paid",
+        bookingDate = "22 Sep 2026"
       ),
       ActiveBooking(
         id = "bk_100",
@@ -214,10 +256,38 @@ object SneveRepository : SneveBookingDataSource {
         providerRating = 4.98,
         providerTier = "SNEVE Master Barber",
         status = BookingStatus.COMPLETED,
-        scheduledTime = "Last Friday, 11:00 AM",
+        scheduledTime = "15 Sep 2026, 11:00 AM",
         address = "Flat 802, Pali Hill, Bandra West, Mumbai",
         totalPrice = "₹699",
-        etaMinutes = 0
+        etaMinutes = 0,
+        customerName = "Arjun Kapoor",
+        customerPhone = "+91 98201 45678",
+        providerPhone = "+91 98901 99887",
+        duration = "45 min",
+        paymentMethod = "UPI • Paid",
+        bookingDate = "15 Sep 2026",
+        ratingGiven = 5,
+        userReview = "Impeccable scissor work and high-level professionalism. David arrived on time with sterile tools."
+      ),
+      ActiveBooking(
+        id = "bk_099",
+        bookingCode = "SNV-6420-IND",
+        serviceTitle = "Deep Charcoal Detox & Facial",
+        categoryTitle = "Facials & Scalp Treatments",
+        providerName = "Rohan Sengupta",
+        providerRating = 4.96,
+        providerTier = "Artisan Specialist",
+        status = BookingStatus.COMPLETED,
+        scheduledTime = "02 Sep 2026, 4:00 PM",
+        address = "Flat 802, Pali Hill, Bandra West, Mumbai",
+        totalPrice = "₹599",
+        etaMinutes = 0,
+        customerName = "Arjun Kapoor",
+        customerPhone = "+91 98201 45678",
+        providerPhone = "+91 98765 11223",
+        duration = "40 min",
+        paymentMethod = "SNEVE Wallet • Paid",
+        bookingDate = "02 Sep 2026"
       )
     )
   )
@@ -336,5 +406,153 @@ object SneveRepository : SneveBookingDataSource {
 
   fun updateUserName(name: String, email: String) {
     _currentUser.value = _currentUser.value.copy(name = name, email = email)
+  }
+
+  fun updateUserProfile(
+    name: String,
+    email: String,
+    phone: String,
+    haircutStyle: String,
+    beardStyle: String,
+    groomingNotes: String
+  ) {
+    _currentUser.value = _currentUser.value.copy(
+      name = name.ifBlank { _currentUser.value.name },
+      email = email.ifBlank { _currentUser.value.email },
+      phone = phone.ifBlank { _currentUser.value.phone },
+      preferredHaircutStyle = haircutStyle.ifBlank { _currentUser.value.preferredHaircutStyle },
+      preferredBeardStyle = beardStyle.ifBlank { _currentUser.value.preferredBeardStyle },
+      groomingNotes = groomingNotes.ifBlank { _currentUser.value.groomingNotes }
+    )
+  }
+
+  fun addSavedAddress(label: String, addressText: String) {
+    val newAddress = com.example.model.UserAddress(
+      id = "addr_" + UUID.randomUUID().toString().take(6),
+      label = label.ifBlank { "Location" },
+      addressText = addressText,
+      isDefault = false
+    )
+    val currentAddresses = _currentUser.value.savedAddresses
+    _currentUser.value = _currentUser.value.copy(
+      savedAddresses = currentAddresses + newAddress
+    )
+  }
+
+  fun removeSavedAddress(addressId: String) {
+    val updated = _currentUser.value.savedAddresses.filterNot { it.id == addressId }
+    _currentUser.value = _currentUser.value.copy(savedAddresses = updated)
+  }
+
+  fun setDefaultAddress(addressId: String) {
+    val updated = _currentUser.value.savedAddresses.map {
+      it.copy(isDefault = it.id == addressId)
+    }
+    val defaultAddr = updated.firstOrNull { it.id == addressId }
+    _currentUser.value = _currentUser.value.copy(
+      savedAddresses = updated,
+      activeAddress = defaultAddr?.addressText ?: _currentUser.value.activeAddress
+    )
+  }
+
+  fun toggleNotifications(push: Boolean, sms: Boolean) {
+    _currentUser.value = _currentUser.value.copy(
+      pushNotifications = push,
+      smsBookingUpdates = sms
+    )
+  }
+
+  fun cancelBooking(bookingId: String, reason: String) {
+    _bookings.value = _bookings.value.map { b ->
+      if (b.id == bookingId) {
+        b.copy(
+          status = BookingStatus.CANCELLED,
+          cancellationReason = reason.ifBlank { "Cancelled by client" }
+        )
+      } else {
+        b
+      }
+    }
+  }
+
+  fun rescheduleBooking(bookingId: String, newDateTime: String) {
+    _bookings.value = _bookings.value.map { b ->
+      if (b.id == bookingId) {
+        b.copy(
+          scheduledTime = newDateTime,
+          status = BookingStatus.CONFIRMED
+        )
+      } else {
+        b
+      }
+    }
+  }
+
+  fun rateBooking(bookingId: String, rating: Int, review: String) {
+    _bookings.value = _bookings.value.map { b ->
+      if (b.id == bookingId) {
+        b.copy(
+          ratingGiven = rating,
+          userReview = review
+        )
+      } else {
+        b
+      }
+    }
+  }
+
+  /**
+   * Advances booking status through the lifecycle so users can test & demo
+   * real-time progress: REQUESTED -> CONFIRMED -> EN_ROUTE -> IN_PROGRESS -> COMPLETED
+   */
+  fun advanceBookingStatus(bookingId: String) {
+    _bookings.value = _bookings.value.map { b ->
+      if (b.id == bookingId) {
+        val nextStatus = when (b.status) {
+          BookingStatus.REQUESTED -> BookingStatus.CONFIRMED
+          BookingStatus.CONFIRMED -> BookingStatus.EN_ROUTE
+          BookingStatus.EN_ROUTE -> BookingStatus.IN_PROGRESS
+          BookingStatus.IN_PROGRESS -> BookingStatus.COMPLETED
+          BookingStatus.COMPLETED -> BookingStatus.CONFIRMED
+          BookingStatus.CANCELLED -> BookingStatus.CONFIRMED
+        }
+        val updatedEta = when (nextStatus) {
+          BookingStatus.CONFIRMED -> 45
+          BookingStatus.EN_ROUTE -> 12
+          BookingStatus.IN_PROGRESS -> 0
+          BookingStatus.COMPLETED -> 0
+          else -> 30
+        }
+        b.copy(status = nextStatus, etaMinutes = updatedEta)
+      } else {
+        b
+      }
+    }
+  }
+
+  fun rebookService(booking: ActiveBooking): ActiveBooking {
+    val randomCode = "SNV-" + (1000..9999).random() + "-IND"
+    val newBooking = ActiveBooking(
+      id = "bk_" + UUID.randomUUID().toString().take(8),
+      bookingCode = randomCode,
+      serviceTitle = booking.serviceTitle,
+      categoryTitle = booking.categoryTitle,
+      providerName = booking.providerName,
+      providerRating = booking.providerRating,
+      providerTier = booking.providerTier,
+      status = BookingStatus.CONFIRMED,
+      scheduledTime = "Tomorrow, 2:00 PM",
+      address = booking.address,
+      totalPrice = booking.totalPrice,
+      etaMinutes = 60,
+      customerName = _currentUser.value.name,
+      customerPhone = _currentUser.value.phone,
+      providerPhone = booking.providerPhone,
+      duration = booking.duration,
+      paymentMethod = "UPI • Paid",
+      bookingDate = "22 Sep 2026"
+    )
+    _bookings.value = listOf(newBooking) + _bookings.value
+    return newBooking
   }
 }

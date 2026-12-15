@@ -21,10 +21,14 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -51,13 +55,17 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.data.SneveRepository
+import com.example.model.ActiveBooking
 import com.example.model.AppDestination
 import com.example.model.ServiceCategory
 import com.example.model.ServiceItem
 import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.BookingDetailsDialog
+import com.example.ui.screens.BookingsManagementScreen
 import com.example.ui.screens.CategoriesScreen
 import com.example.ui.screens.CategoryDetailDialog
 import com.example.ui.screens.CustomerBookingFlowScreen
+import com.example.ui.screens.CustomerProfileScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.OtpScreen
 import com.example.ui.screens.ServiceDetailDialog
@@ -158,6 +166,7 @@ fun MainAppShell(
   var selectedServiceForDetail by remember { mutableStateOf<ServiceItem?>(null) }
   var isBookingFlowActive by remember { mutableStateOf(false) }
   var activeBookingFlowService by remember { mutableStateOf<ServiceItem?>(null) }
+  var selectedBookingForDetails by remember { mutableStateOf<ActiveBooking?>(null) }
 
   val snackbarHostState = remember { SnackbarHostState() }
   val coroutineScope = rememberCoroutineScope()
@@ -186,6 +195,9 @@ fun MainAppShell(
             onSelectCategory = { cat -> selectedCategoryForDetail = cat },
             onSelectService = { srv -> selectedServiceForDetail = srv },
             onViewAllCategories = { currentDestination = AppDestination.CATEGORIES },
+            onNavigateToBookings = { currentDestination = AppDestination.BOOKINGS },
+            onNavigateToProfile = { currentDestination = AppDestination.PROFILE },
+            onBookingSelected = { booking -> selectedBookingForDetails = booking },
             onSignOut = onSignOut
           )
         }
@@ -196,6 +208,18 @@ fun MainAppShell(
               activeBookingFlowService = srv
               isBookingFlowActive = true
             }
+          )
+        }
+        AppDestination.BOOKINGS -> {
+          BookingsManagementScreen(
+            onNavigateToCategories = { currentDestination = AppDestination.CATEGORIES },
+            onBookingSelected = { booking -> selectedBookingForDetails = booking }
+          )
+        }
+        AppDestination.PROFILE -> {
+          CustomerProfileScreen(
+            onNavigateToBookings = { currentDestination = AppDestination.BOOKINGS },
+            onSignOut = onSignOut
           )
         }
       }
@@ -237,12 +261,25 @@ fun MainAppShell(
         onBookingCompleted = { booking ->
           isBookingFlowActive = false
           activeBookingFlowService = null
-          currentDestination = AppDestination.HOME
+          currentDestination = AppDestination.BOOKINGS
+          selectedBookingForDetails = booking
           coroutineScope.launch {
             snackbarHostState.showSnackbar(
               message = "Booking confirmed! Ref: ${booking.bookingCode} • Master Barber assigned."
             )
           }
+        }
+      )
+    }
+
+    // Full Booking Details Modal Dialog
+    selectedBookingForDetails?.let { b ->
+      BookingDetailsDialog(
+        booking = b,
+        onDismiss = { selectedBookingForDetails = null },
+        onRebook = { rebooked ->
+          selectedBookingForDetails = rebooked
+          currentDestination = AppDestination.BOOKINGS
         }
       )
     }
@@ -260,11 +297,11 @@ fun SneveBottomNavigationBar(
       .background(SneveSurface)
       .border(1.dp, SneveBorderSubtle)
       .navigationBarsPadding()
-      .padding(horizontal = 24.dp, vertical = 8.dp)
+      .padding(horizontal = 8.dp, vertical = 6.dp)
   ) {
     Row(
       modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.SpaceEvenly,
+      horizontalArrangement = Arrangement.SpaceAround,
       verticalAlignment = Alignment.CenterVertically
     ) {
       AppDestination.values().forEach { destination ->
@@ -273,14 +310,16 @@ fun SneveBottomNavigationBar(
         val icon = when (destination) {
           AppDestination.HOME -> if (isSelected) Icons.Filled.Home else Icons.Outlined.Home
           AppDestination.CATEGORIES -> if (isSelected) Icons.Filled.Category else Icons.Outlined.Category
+          AppDestination.BOOKINGS -> if (isSelected) Icons.Filled.CalendarMonth else Icons.Outlined.CalendarMonth
+          AppDestination.PROFILE -> if (isSelected) Icons.Filled.Person else Icons.Outlined.Person
         }
 
         Box(
           modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (isSelected) SneveRed.copy(alpha = 0.12f) else Color.Transparent)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (isSelected) SneveRed.copy(alpha = 0.14f) else Color.Transparent)
             .clickable { onSelectDestination(destination) }
-            .padding(horizontal = 32.dp, vertical = 8.dp)
+            .padding(horizontal = 14.dp, vertical = 6.dp)
             .testTag("nav_tab_${destination.route}"),
           contentAlignment = Alignment.Center
         ) {
@@ -294,7 +333,7 @@ fun SneveBottomNavigationBar(
               tint = if (isSelected) SneveRedLight else SneveTextSecondary,
               modifier = Modifier.size(22.dp)
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(3.dp))
             Text(
               text = destination.label,
               style = MaterialTheme.typography.labelSmall.copy(
